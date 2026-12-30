@@ -107,7 +107,7 @@ resolved by the core prefix cache.
 For hybrid full-attention and sliding-window models, a request can reach
 its first reusable block boundary during generation. With
 `offload_prompt_only: false`, `store_trigger: on_compute`, one block per
-chunk and `prefix_cache_retention_interval=0`, the connector also checks
+chunk and an integer `prefix_cache_retention_interval`, the connector also checks
 the last aligned decode boundary on a normal stop, length limit,
 repetition stop or abort. This includes stop strings detected by the
 output processor. The connector checks regular and sparse sliding windows

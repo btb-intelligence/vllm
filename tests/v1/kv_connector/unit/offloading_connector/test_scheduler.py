@@ -9977,13 +9977,22 @@ def test_offload_swa_decode_window_skips_reused_pages(reuse_while_running: bool)
 @pytest.mark.parametrize("async_scheduling", [False, True])
 @pytest.mark.parametrize("stop_string", [False, True])
 @pytest.mark.parametrize(
-    "sparse,preempt", [(False, False), (True, False), (False, True), (True, True)]
+    "sparse,preempt,retention_interval",
+    [
+        (False, False, 0),
+        (True, False, 0),
+        (False, True, 0),
+        (True, True, 0),
+        (False, False, 48),
+        (False, True, 48),
+    ],
 )
 def test_offload_swa_decode_window_on_stop(
     request_runner,
     async_scheduling: bool,
     sparse: bool,
     preempt: bool,
+    retention_interval: int,
     stop_string: bool,
 ):
     """A short prompt crosses the first reusable boundary during decode."""
@@ -10004,7 +10013,7 @@ def test_offload_swa_decode_window_on_stop(
         num_gpu_blocks=32,
         async_scheduling=async_scheduling,
         kv_cache_groups=groups,
-        retention_interval=0,
+        retention_interval=retention_interval,
     )
     runner.manager.prepare_store.side_effect = store_missing()
     prompt = list(range(10))
