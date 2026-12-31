@@ -1413,7 +1413,7 @@ class TieringOffloadingManager(OffloadingManager):
                 positions=tuple(positions),
                 retry_deadline=time.monotonic() + _PREFETCH_RETRY_TIMEOUT_S,
             )
-            self._metrics.on_prefetch_hint_accepted()
+            self._metrics.on_prefetch_hint_accepted(job_context)
         except BaseException:
             self._prefetch_jobs.pop(job_context.req_id, None)
             try:

@@ -6022,6 +6022,55 @@ def test_live_commit_closes_hints_even_when_the_retry_does_not_fit():
     assert mgr._prefetch_jobs == {}
 
 
+def _take_failed_requests(mgr):
+    stats = mgr.get_stats()
+    assert stats is not None
+    return stats.data["data"].get(
+        TieringOffloadingMetrics.PROMOTION_FAILED_REQUESTS, {}
+    )
+
+
+def test_hint_without_space_adds_no_failed_request():
+    """A request that gets its space by closing a hint has no failed promotion,
+    and a hint without space leaves the count to the request it precedes."""
+    mgr, sec = _make_hint_tiering(4)
+    sec.lookup_result = LookupResult.HIT
+    mgr.prefetch(to_keys([1, 2]), [16, 32], _prefetch_ctx())
+    mgr.on_schedule_end(_PREFETCH_STEP)
+
+    live = ReqContext("live")
+    mgr.on_new_request(live)
+    assert mgr.commit_hits(to_keys([3, 4, 5]), [16, 32, 48], live) is not None
+    assert mgr._prefetch_jobs == {}
+
+    # One chunk is left: neither two keys nor more than the tier holds fit.
+    for hint in (to_keys([6, 7]), to_keys(range(6, 11))):
+        mgr.prefetch(hint, positions_for(hint), _prefetch_ctx())
+        mgr.on_schedule_end(_PREFETCH_STEP)
+        assert mgr._prefetch_jobs == {}
+    assert _take_failed_requests(mgr) == {}
+
+    other = ReqContext("other")
+    mgr.on_new_request(other)
+    assert mgr.commit_hits(to_keys([6, 7]), [16, 32], other) is None
+    assert _take_failed_requests(mgr) == {("no_space",): 1}
+
+
+def test_failed_hint_transfer_adds_no_failed_request():
+    mgr, sec = _make_hint_tiering(2)
+    sec.lookup_result = LookupResult.HIT
+    mgr.prefetch(to_keys([1]), [16], _prefetch_ctx())
+    mgr.on_schedule_end(_PREFETCH_STEP)
+    (job,) = sec.submitted_loads
+    assert job.materialize()
+    sec.finished_jobs.append(JobResult(job_id=job.job_id, success=False))
+
+    mgr.on_schedule_end(_PREFETCH_STEP)
+
+    assert mgr._prefetch_jobs == {}
+    assert _take_failed_requests(mgr) == {}
+
+
 def test_live_commit_keeps_hints_when_an_invalidated_chunk_blocks_promotion():
     """An invalidated primary chunk refuses a promotion for a reason that
     closing hints cannot fix."""
@@ -6224,9 +6273,7 @@ def test_prefetch_keeps_hints_with_different_tier_filters_apart():
     # The repeated local-only hint has an equal filter and is still a duplicate.
     for _ in range(2):
         local_only = TierFilter(matchers=(TierMatcher(locality=Locality.LOCAL),))
-        mgr.prefetch(
-            keys, [16, 32], ReqContext("carrier", load_tier_filter=local_only)
-        )
+        mgr.prefetch(keys, [16, 32], ReqContext("carrier", load_tier_filter=local_only))
     assert len(mgr._prefetch_jobs) == 1
     mgr.prefetch(keys, [16, 32], _prefetch_ctx())
     assert len(mgr._prefetch_jobs) == 2
