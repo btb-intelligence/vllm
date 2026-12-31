@@ -2699,7 +2699,6 @@ class TieringOffloadingManager(OffloadingManager):
         # every tier releases the synthetic request's bookkeeping. Their
         # promotions were drained above.
         self._close_prefetch_jobs()
-        self._promotion_failed_requests.clear()
         for state in self._req_state.values():
             state.plan_sources.clear()
             state.pending_commit = None
