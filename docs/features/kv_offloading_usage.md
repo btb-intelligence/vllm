@@ -110,8 +110,8 @@ which a hint does not carry. Only the first four `cpu.prefetch` actions in a
 request are considered, an action naming more than 1024 block hashes is cut to
 its first 1024, and at most 32 hint jobs stay open at once; further hints are
 dropped until earlier jobs settle. A hint whose key set is already held by an
-open job is also dropped. A connector that does not read offloaded KV ignores
-prefetch hints, and only a tiering manager
+open job with the same tier restriction is also dropped. A connector that does
+not read offloaded KV ignores prefetch hints, and only a tiering manager
 promotes: a CPU-only, filesystem-direct, or write-only connector has nothing to
 promote and does not count the hint as applied. The manager's `prefetch()` owns
 the job from then on, so it starts promoting the chunks from secondary tiers

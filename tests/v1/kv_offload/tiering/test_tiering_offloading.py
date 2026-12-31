@@ -6163,6 +6163,31 @@ def test_prefetch_skips_a_key_set_held_by_an_open_job():
     assert job.keys == tuple(keys)
 
 
+def test_prefetch_keeps_hints_with_different_tier_filters_apart():
+    """A local-only hint must not swallow an unrestricted one for the same keys."""
+    mgr, sec = _make_hint_tiering(2)
+    sec.locality = Locality.REMOTE
+    sec.lookup_result = LookupResult.HIT
+    keys = to_keys([1, 2])
+
+    # The repeated local-only hint has an equal filter and is still a duplicate.
+    for _ in range(2):
+        local_only = TierFilter(matchers=(TierMatcher(locality=Locality.LOCAL),))
+        mgr.prefetch(
+            keys, [16, 32], ReqContext("carrier", load_tier_filter=local_only)
+        )
+    assert len(mgr._prefetch_jobs) == 1
+    mgr.prefetch(keys, [16, 32], _prefetch_ctx())
+    assert len(mgr._prefetch_jobs) == 2
+
+    # Only the unrestricted job may read the remote tier, and it promotes.
+    mgr.on_schedule_end(_PREFETCH_STEP)
+    assert _promoted_keys(_finish_promotions(sec)) == set(keys)
+    mgr.on_schedule_end(_PREFETCH_STEP)
+    assert mgr._prefetch_jobs == {}
+    assert not mgr.has_pending_work()
+
+
 def test_prefetch_reports_keys_and_clears_carrier_token_counts(monkeypatch):
     mgr, sec = _make_hint_tiering(2)
     calls = []

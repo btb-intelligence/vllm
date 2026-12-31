@@ -144,8 +144,9 @@ The hint's keys are reported through `on_request_keys`, so key-tracking tiers
 see them and finalize the whole set when the job closes; each tier sees the hint
 through the ordinary `on_new_request` / `on_request_finished` calls. Only the
 tiers registered before one whose `on_new_request` raises are finished, and the
-error propagates. Duplicate key sets do not open another job. A live request's
-admission or a peer claim closes open hints when it needs their capacity. The
+error propagates. A hint that repeats an open job's key set and tier restriction
+does not open another job. A live request's admission or a peer claim closes
+open hints when it needs their capacity. The
 manager probes each key once and re-probes only keys still answering RETRY on
 each step, counting a re-probe as synchronous progress. A hint whose lookup keeps answering RETRY is dropped after a bounded
 wait. `applied` is counted at the tiering hand-over, not where hints are parsed;

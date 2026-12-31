@@ -1362,14 +1362,19 @@ class TieringOffloadingManager(OffloadingManager):
         needs the capacity it holds, or on cache reset. The job keeps the
         carrier's tier restriction but not its hints or p2p session fields, so
         a hint only promotes from hash-addressable tiers. Hints over the
-        open-job cap or duplicating an open job's key set are dropped.
+        open-job cap or duplicating an open job's key set and tier restriction
+        are dropped.
         """
         if not keys or not self.secondary_tiers:
             self._metrics.on_prefetch_hint_ignored()
             return
         assert len(keys) == len(positions)
         key_set = frozenset(keys)
-        if any(job.key_set == key_set for job in self._prefetch_jobs.values()):
+        if any(
+            job.key_set == key_set
+            and job.req_context.load_tier_filter == req_context.load_tier_filter
+            for job in self._prefetch_jobs.values()
+        ):
             logger.debug("Dropping prefetch hint: an open job already holds its keys")
             self._metrics.on_prefetch_hint_ignored()
             return
